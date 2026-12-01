@@ -10,8 +10,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=../../common/env-v6e.sh
-source "${SCRIPT_DIR}/../../common/env-v6e.sh"
+# shellcheck source=../../../../../../../common/env-v6e.sh
+source "${SCRIPT_DIR}/../../../../../../../common/env-v6e.sh"
 
 MODEL_ID="${MODEL_ID:-Qwen/Qwen3.5-0.8B}"
 NUM_HOSTS="${NUM_HOSTS:-4}"

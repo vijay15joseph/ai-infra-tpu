@@ -18,8 +18,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=../../common/env-v6e.sh
-source "${SCRIPT_DIR}/../../common/env-v6e.sh"
+# shellcheck source=../../../../../../../common/env-v6e.sh
+source "${SCRIPT_DIR}/../../../../../../../common/env-v6e.sh"
 
 MODEL_ID="${MODEL_ID:-Qwen/Qwen3.5-9B}"
 MODE="${MODE:-262k}"   # "262k" (TP=4, DP=4) or "64k-throughput" (TP=1, DP=16)

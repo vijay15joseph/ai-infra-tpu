@@ -12,12 +12,12 @@ Built on the native PyTorch-on-TPU `vllm-torchtpu` plugin (`VLLM_PLUGINS=torchtp
 
 | Model | Architecture & Weights | `4×4` Parallelism | Replicas on `4×4` | Weights / Chip | Free HBM / Chip | Target Context (`--max-model-len`) | KV Dtype | Recipe |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`Qwen/Qwen3.5-0.8B`** | Dense Hybrid (`~1.6 GiB` BF16) | `TP=1, DP=16` (`4/VM`) | **16** | `~1.6 GiB` | `~27 GiB` | `131,072` – `262,144` | `auto` (BF16) | [recipes/qwen3.5-0.8b/serve-v6e-4x4.sh](recipes/qwen3.5-0.8b/serve-v6e-4x4.sh) |
-| **`Qwen/Qwen3.5-9B`** | Dense Hybrid (`~18 GiB` BF16) | **`TP=4, DP=4`** (`262K`) or `TP=1, DP=16` (`≤64K`) | **4** or **16** | `~4.5 GiB` (`TP=4`) / `~18 GiB` (`TP=1`) | `~24.5 GiB` / `~11 GiB` | **`262,144`** (`TP=4`) / `65,536` (`TP=1`) | `fp8` | [recipes/qwen3.5-9b/serve-v6e-4x4.sh](recipes/qwen3.5-9b/serve-v6e-4x4.sh) |
-| **`Qwen3.5-27B` / `Qwen3.6-27B` / `Qwen3.8-27B`** | Dense Hybrid Gated-DeltaNet (`~54 GiB` BF16) | **`TP=4, DP=4`** (`1/VM`) | **4** | `~13.5 GiB` | `~15.5 GiB` | `131,072` (`auto` KV) – **`262,144`** (`fp8` KV) | `auto` (≤128K) / `fp8` (262K) | [recipes/qwen3.5-27b-262k/serve-v6e-4x4.sh](recipes/qwen3.5-27b-262k/serve-v6e-4x4.sh) |
-| **`Qwen/Qwen3-Omni-30B-A3B-Instruct`** | MoE BF16, 128E/8A (`~61 GiB` BF16) | **`TP=4, EP=4, DP=4`** (`1/VM`) | **4** | `~15.3 GiB` | `~13.5 GiB` | **`65,536`** (native max) | `fp8` | [recipes/qwen3-omni-30b-a3b/serve-v6e-4x4.sh](recipes/qwen3-omni-30b-a3b/serve-v6e-4x4.sh) |
-| **`Qwen/Qwen3.5-35B-A3B-FP8`** *(or BF16)* | MoE Hybrid (`~35 GiB` FP8 / `~70 GiB` BF16) | **`TP=4, EP=4, DP=4`** (`1/VM`) | **4** | `~8.8 GiB` (FP8) | `~20 GiB` (FP8) | `131,072` – **`262,144`** | `fp8` | [recipes/qwen3.5-35b-a3b/serve-v6e-4x4.sh](recipes/qwen3.5-35b-a3b/serve-v6e-4x4.sh) |
-| **`Qwen/Qwen3.5-397B-A17B-FP8`** | Large MoE Hybrid (`378.26 GiB` FP8) | **`TP=16, EP=16`** (`--nnodes=4` or LWS) | **1** | **`23.64 GiB`** | **`~5.8 GiB`** | `65,536` (`c=16`) – `131,072` (`c=8`) | `fp8` (mandatory) | [serve-v6e-4x4-mp.sh](recipes/qwen3.5-397b-a17b-fp8/serve-v6e-4x4-mp.sh) & [gke-lws-v6e-4x4.yaml](recipes/qwen3.5-397b-a17b-fp8/gke-lws-v6e-4x4.yaml) |
+| **`Qwen/Qwen3.5-0.8B`** | Dense Hybrid (`~1.6 GiB` BF16) | `TP=1, DP=16` (`4/VM`) | **16** | `~1.6 GiB` | `~27 GiB` | `131,072` – `262,144` | `auto` (BF16) | [recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-0.8b/serve-v6e-4x4.sh](recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-0.8b/serve-v6e-4x4.sh) |
+| **`Qwen/Qwen3.5-9B`** | Dense Hybrid (`~18 GiB` BF16) | **`TP=4, DP=4`** (`262K`) or `TP=1, DP=16` (`≤64K`) | **4** or **16** | `~4.5 GiB` (`TP=4`) / `~18 GiB` (`TP=1`) | `~24.5 GiB` / `~11 GiB` | **`262,144`** (`TP=4`) / `65,536` (`TP=1`) | `fp8` | [recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-9b/serve-v6e-4x4.sh](recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-9b/serve-v6e-4x4.sh) |
+| **`Qwen3.5-27B` / `Qwen3.6-27B` / `Qwen3.8-27B`** | Dense Hybrid Gated-DeltaNet (`~54 GiB` BF16) | **`TP=4, DP=4`** (`1/VM`) | **4** | `~13.5 GiB` | `~15.5 GiB` | `131,072` (`auto` KV) – **`262,144`** (`fp8` KV) | `auto` (≤128K) / `fp8` (262K) | [recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-27b-262k/serve-v6e-4x4.sh](recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-27b-262k/serve-v6e-4x4.sh) |
+| **`Qwen/Qwen3-Omni-30B-A3B-Instruct`** | MoE BF16, 128E/8A (`~61 GiB` BF16) | **`TP=4, EP=4, DP=4`** (`1/VM`) | **4** | `~15.3 GiB` | `~13.5 GiB` | **`65,536`** (native max) | `fp8` | [recipes/inference/v6e/inference/vllm/torch-tpu/qwen3-omni-30b-a3b/serve-v6e-4x4.sh](recipes/inference/v6e/inference/vllm/torch-tpu/qwen3-omni-30b-a3b/serve-v6e-4x4.sh) |
+| **`Qwen/Qwen3.5-35B-A3B-FP8`** *(or BF16)* | MoE Hybrid (`~35 GiB` FP8 / `~70 GiB` BF16) | **`TP=4, EP=4, DP=4`** (`1/VM`) | **4** | `~8.8 GiB` (FP8) | `~20 GiB` (FP8) | `131,072` – **`262,144`** | `fp8` | [recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-35b-a3b/serve-v6e-4x4.sh](recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-35b-a3b/serve-v6e-4x4.sh) |
+| **`Qwen/Qwen3.5-397B-A17B-FP8`** | Large MoE Hybrid (`378.26 GiB` FP8) | **`TP=16, EP=16`** (`--nnodes=4` or LWS) | **1** | **`23.64 GiB`** | **`~5.8 GiB`** | `65,536` (`c=16`) – `131,072` (`c=8`) | `fp8` (mandatory) | [serve-v6e-4x4-mp.sh](recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-397b-a17b-fp8/serve-v6e-4x4-mp.sh) & [gke-lws-v6e-4x4.yaml](recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-397b-a17b-fp8/gke-lws-v6e-4x4.yaml) |
 
 ---
 
@@ -77,7 +77,7 @@ All 5 single-host recipes (`TP=1/4` on a 4-chip `ct6e-standard-4t` host of a `v6
 ### Single-Host Test (1 VM = 4× v6e Chips)
 ```bash
 export HF_TOKEN="<YOUR_HF_TOKEN>"
-NUM_HOSTS=1 ./recipes/qwen3.5-35b-a3b/serve-v6e-4x4.sh
+NUM_HOSTS=1 ./recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-35b-a3b/serve-v6e-4x4.sh
 ```
 
 ### Full `v6e 4×4` Slice (4 VMs = 16× v6e Chips, Native `mp` Backend — No Ray Required)
@@ -85,18 +85,18 @@ Run on each of the 4 VMs (`HOST_RANK=0, 1, 2, 3`), setting `MASTER_ADDR` to Work
 ```bash
 export HF_TOKEN="<YOUR_HF_TOKEN>"
 # Example: Qwen3.6-27B @ 262K context (TP=4, DP=4 across all 4 VMs)
-MODEL_ID="Qwen/Qwen3.6-27B" HOST_RANK=0 MASTER_ADDR="10.x.x.x" ./recipes/qwen3.5-27b-262k/serve-v6e-4x4.sh
+MODEL_ID="Qwen/Qwen3.6-27B" HOST_RANK=0 MASTER_ADDR="10.x.x.x" ./recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-27b-262k/serve-v6e-4x4.sh
 ```
 
 ### `Qwen3.5-397B-A17B-FP8` on `v6e 4×4` (`TP=16 + EP=16`)
 - **GCE TPU VMs (native `mp`, `--nnodes=4`):**
   ```bash
   export HF_TOKEN="<YOUR_HF_TOKEN>"
-  CACHE_ROOT=/data HOST_RANK=0 MASTER_ADDR="10.x.x.x" ./recipes/qwen3.5-397b-a17b-fp8/serve-v6e-4x4-mp.sh
+  CACHE_ROOT=/data HOST_RANK=0 MASTER_ADDR="10.x.x.x" ./recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-397b-a17b-fp8/serve-v6e-4x4-mp.sh
   ```
 - **GKE (`LeaderWorkerSet` + Ray):**
   ```bash
-  kubectl apply -f recipes/qwen3.5-397b-a17b-fp8/gke-lws-v6e-4x4.yaml
+  kubectl apply -f recipes/inference/v6e/inference/vllm/torch-tpu/qwen3.5-397b-a17b-fp8/gke-lws-v6e-4x4.yaml
   ```
 
 ---

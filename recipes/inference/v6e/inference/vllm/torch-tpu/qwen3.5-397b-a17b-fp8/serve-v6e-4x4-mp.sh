@@ -20,8 +20,8 @@ export VLLM_XLA_CHECK_RECOMPILATION="0"
 export LIBTPU_INIT_ARGS="--xla_tpu_use_minor_sharding_for_major_trivial_input=true --xla_tpu_enable_sparse_core_collective_offload_reduce_scatter=false --xla_tpu_ars_combiner_threshold_in_bytes=0 --xla_tpu_enable_async_collective_merger=false"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=../../common/env-v6e.sh
-source "${SCRIPT_DIR}/../../common/env-v6e.sh"
+# shellcheck source=../../../../../../../common/env-v6e.sh
+source "${SCRIPT_DIR}/../../../../../../../common/env-v6e.sh"
 
 MODEL_ID="${MODEL_ID:-Qwen/Qwen3.5-397B-A17B-FP8}"
 HOST_RANK="${HOST_RANK:?Set HOST_RANK=0, 1, 2, or 3}"

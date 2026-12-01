@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
-# Qwen/Qwen3.5-35B-A3B-FP8 (or BF16) on Cloud TPU v6e 4x4 (16 chips = 4 VMs x 4 chips)
-# Topology: TP=4, EP=4, DP=4 (1 local replica per 4-chip VM x 4 VMs), up to 262K ctx
+# Qwen/Qwen3-Omni-30B-A3B-Instruct on Cloud TPU v6e 4x4 (16 chips = 4 VMs x 4 chips)
+# Topology: TP=4, EP=4, DP=4 (1 local replica per 4-chip VM x 4 VMs)
+# Native context length: 65,536 tokens
 #
-# Live v6e benchmark impact: +23.9% peak throughput (531.18 out tok/s per VM)
-# and 5.06x lower 128K c=16 ITL (113.20 ms -> 22.36 ms).
+# Live v6e benchmark impact: +13.9% peak throughput vs. untuned baseline (448.69 out tok/s per VM)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=../../common/env-v6e.sh
-source "${SCRIPT_DIR}/../../common/env-v6e.sh"
+# shellcheck source=../../../../../../../common/env-v6e.sh
+source "${SCRIPT_DIR}/../../../../../../../common/env-v6e.sh"
 
-MODEL_ID="${MODEL_ID:-Qwen/Qwen3.5-35B-A3B-FP8}"
+MODEL_ID="${MODEL_ID:-Qwen/Qwen3-Omni-30B-A3B-Instruct}"
 NUM_HOSTS="${NUM_HOSTS:-4}"
 HOST_RANK="${HOST_RANK:-0}"
 MASTER_ADDR="${MASTER_ADDR:-127.0.0.1}"
 DP_RPC_PORT="${DP_RPC_PORT:-13345}"
 PORT="${PORT:-8000}"
-MAX_MODEL_LEN="${MAX_MODEL_LEN:-262144}"
 VLLM_BIN="${VLLM_BIN:-vllm}"
 
 HOST_FLAGS=()
@@ -36,8 +35,6 @@ if [ "${NUM_HOSTS}" -gt 1 ]; then
   )
 fi
 
-read -r -a MAMBA_FLAGS <<< "$(detect_mamba_cache_flags "${VLLM_BIN}")"
-
 exec "${VLLM_BIN}" serve "${MODEL_ID}" \
   --served-model-name "${MODEL_ID}" \
   "${HOST_FLAGS[@]}" \
@@ -51,13 +48,9 @@ exec "${VLLM_BIN}" serve "${MODEL_ID}" \
   --kv-cache-dtype fp8 \
   --gpu-memory-utilization 0.90 \
   --block-size 256 \
-  --max-model-len "${MAX_MODEL_LEN}" \
+  --max-model-len 65536 \
   --max-num-seqs 32 \
   --max-num-batched-tokens 8192 \
   --async-scheduling \
   --enable-prefix-caching \
-  "${MAMBA_FLAGS[@]}" \
-  --language-model-only \
-  --limit-mm-per-prompt '{"image":0,"video":0}' \
-  --tool-call-parser qwen3_coder \
-  --reasoning-parser qwen3
+  --limit-mm-per-prompt '{"image":0,"video":0,"audio":0}'
