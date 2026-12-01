@@ -4,6 +4,8 @@ Production-ready, empirically validated **`vLLM-TorchTPU`** serving recipes for 
 
 Built on the native PyTorch-on-TPU `vllm-torchtpu` plugin (`VLLM_PLUGINS=torchtpu`) and grounded in both official [AI-Hypercomputer/tpu-recipes](https://github.com/AI-Hypercomputer/tpu-recipes/tree/main/inference/trillium/vLLM/vLLM-TorchTPU) conventions and live benchmarks on Cloud TPU v6e (`vllm 0.32.0`, `libtpu 0.0.50`).
 
+> **New here or launching with a coding agent?** Read [OPTIMIZATION_GUIDE.md](OPTIMIZATION_GUIDE.md) for `v6e` sharding rules, GCS compile cache sync, XProf trace capture, and the [eval/accuracy_gate.sh](eval/accuracy_gate.sh) quality parity check.
+
 ---
 
 ## Architecture & Topology Matrix (`v6e 4×4` = 4 VMs × 4 Chips = 512 GiB HBM)
@@ -47,6 +49,17 @@ All 5 single-host recipes (`TP=1/4` on a 4-chip `ct6e-standard-4t` host of a `v6
 | | `63K:1K c=8` | 177.83 out tok/s | **194.46 out tok/s** | **+9.4%** | `~778 out tok/s` |
 | **`Qwen/Qwen3.5-27B`** *(Dense Hybrid)* | `32K:1K c=16` | **382.50 out tok/s** (`auto` KV) | 352.72 out tok/s (`fp8` KV) | `-7.8%` *(Keep `auto` KV ≤128K)* | `~1,530 out tok/s` |
 | | `128K:1K c=8` | **95.73 out tok/s** (`auto` KV) | 89.53 out tok/s (`fp8` KV) | `-6.5%` *(Keep `auto` KV ≤128K)* | `~383 out tok/s` |
+
+### 3. MoE Sharding Crossover (`Qwen/Qwen3.5-35B-A3B-FP8` on `4× v6e`): `TP=4, EP=4` vs. `TP=1, DP=4, EP=4`
+
+| Workload (`ISL:OSL`) | `MODE=tp4-ep4` (`TP=4, EP=4`) Out tok/s | `MODE=dp4-ep4` (`TP=1, DP=4, EP=4`) Out tok/s | Delta | `tp4-ep4` TTFT p50 | `dp4-ep4` TTFT p50 | `tp4-ep4` TPOT p50 | `dp4-ep4` TPOT p50 | Winner |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`32K:1K c=1`** | **115.76** | 36.86 | `-68.2%` | **1,283.5 ms** | 6,256.3 ms | **7.39 ms** | 21.02 ms | `tp4-ep4` |
+| **`32K:1K c=16`** | **531.18** | 358.70 | `-32.5%` | **4,342.5 ms** | 10,598.3 ms | **25.71 ms** | 34.08 ms | `tp4-ep4` |
+| **`64K:1K c=16`** | **305.10** | 265.47 | `-13.0%` | **6,961.8 ms** | 18,801.7 ms | 44.77 ms | **41.19 ms** | `tp4-ep4` (thru) / `dp4-ep4` (TPOT) |
+| **`32K:1K c=32`** | — | **539.99** | **New High** | — | 20,497.1 ms | — | 38.93 ms | **`dp4-ep4`** (`c ≥ 32` per VM) |
+
+> **Rule:** Use `MODE=tp4-ep4` (default) for `c=1..16` per VM & latency-sensitive long prompts (`2.4×–4.9×` faster TTFT). Switch to `MODE=dp4-ep4` when driving `c ≥ 32–64+` per VM (`c ≥ 128–256` across `4×4`).
 
 ---
 
