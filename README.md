@@ -63,6 +63,12 @@ All 5 single-host recipes (`TP=1/4` on a 4-chip `ct6e-standard-4t` host of a `v6
    - **Dense Hybrid Gated-DeltaNet (`27B`):** Use `MODE=128k-throughput` (`--kv-cache-dtype auto`) for peak throughput at `<=128K`, and `MODE=262k` (`--kv-cache-dtype fp8`) when serving full `262,144`-token contexts.
 5. **Disk / `/dev/shm` sizing:**
    Standard `ct6e-standard-4t` VMs have a `97 GiB` root disk and `~355 GiB` `/dev/shm` tmpfs. Models ≤35B run cleanly out of `/dev/shm` (clear stale caches between model swaps). **`Qwen3.5-397B-A17B-FP8`** (`378.26 GiB` safetensors) requires `>=600 GiB` Hyperdisk per VM (`CACHE_ROOT=/data`).
+6. **Do NOT enable experimental `tpu7x` Fused MoE flags on TPU `v6e` (Empirically A/B Tested):**
+   Live A/B benchmarking on `Qwen/Qwen3.5-35B-A3B-FP8` (`4× v6e`, `TP=4, EP=4`, `vllm 0.32.0`) proved the default SparseCore EP path (`USE_MOE_SPARSE_CORE=1`) is **6%–21% faster** than enabling `USE_MOE_FUSED_EP_KERNEL=1` + `TPU_MOE_SKIP_PADDED_TOKENS=1` + `TPU_MOE_FP8_ALL_GATHER=1`:
+   - `32K:1K c=1`: **`115.76` vs. `91.11 out tok/s`** (`-21.3%` regression, TPOT `7.39 → 8.97 ms`)
+   - `32K:1K c=16`: **`531.18` vs. `464.07 out tok/s`** (`-12.6%` regression, ITL `12.35 → 14.79 ms`)
+   - `64K:1K c=16`: **`305.10` vs. `286.71 out tok/s`** (`-6.0%` regression)
+   - Additionally on `v6e` (`vllm 0.32.0`): `MOE_FUSED_EP_KERNEL_IMPL=adaptive` requires TPU generation `>= 7` (Ironwood only), `FUSED_MOE_DECODE_KERNEL=1` hits an upstream assertion in `fused_moe_decode.py` without speculative decoding, and `ENABLE_QUANTIZED_MATMUL_KERNEL=1` requires `REQUANTIZE_BLOCK_SIZE`.
 
 ---
 
