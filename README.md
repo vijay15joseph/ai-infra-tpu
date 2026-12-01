@@ -1,0 +1,101 @@
+# Cloud TPU v6e (Trillium) 4×4 Serving Recipes with `vLLM-TorchTPU` — Qwen3 & Qwen3.5 / 3.6 / 3.8 Family
+
+Production-ready, empirically validated **`vLLM-TorchTPU`** serving recipes for **Cloud TPU v6e (Trillium) `4×4` (`v6e-16`)** slices — covering **16 chips across 4 VMs** (`ct6e-standard-4t`, 4 chips / 180 vCPUs / 720 GB RAM per VM, **32 GiB HBM/chip = 512 GiB aggregate HBM**).
+
+Built on the native PyTorch-on-TPU `vllm-torchtpu` plugin (`VLLM_PLUGINS=torchtpu`) and grounded in both official [AI-Hypercomputer/tpu-recipes](https://github.com/AI-Hypercomputer/tpu-recipes/tree/main/inference/trillium/vLLM/vLLM-TorchTPU) conventions and live benchmarks on Cloud TPU v6e (`vllm 0.32.0`, `libtpu 0.0.50`).
+
+---
+
+## Architecture & Topology Matrix (`v6e 4×4` = 4 VMs × 4 Chips = 512 GiB HBM)
+
+> **Core `v6e 4×4` Design Principle:** Keep Tensor Parallelism (`TP`) **intra-host** (`TP=1` or `TP=4`) and scale horizontally via native **Multi-Host Data Parallelism (`--data-parallel-size`)** for every model ≤35B so decode never pays cross-host ICI latency. Reserve cross-host **`TP=16 + EP=16`** (`--nnodes=4` or GKE `LeaderWorkerSet`) strictly for **`Qwen3.5-397B-A17B-FP8`**.
+
+| Model | Architecture & Weights | `4×4` Parallelism | Replicas on `4×4` | Weights / Chip | Free HBM / Chip | Target Context (`--max-model-len`) | KV Dtype | Recipe |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`Qwen/Qwen3.5-0.8B`** | Dense Hybrid (`~1.6 GiB` BF16) | `TP=1, DP=16` (`4/VM`) | **16** | `~1.6 GiB` | `~27 GiB` | `131,072` – `262,144` | `auto` (BF16) | [recipes/qwen3.5-0.8b/serve-v6e-4x4.sh](recipes/qwen3.5-0.8b/serve-v6e-4x4.sh) |
+| **`Qwen/Qwen3.5-9B`** | Dense Hybrid (`~18 GiB` BF16) | **`TP=4, DP=4`** (`262K`) or `TP=1, DP=16` (`≤64K`) | **4** or **16** | `~4.5 GiB` (`TP=4`) / `~18 GiB` (`TP=1`) | `~24.5 GiB` / `~11 GiB` | **`262,144`** (`TP=4`) / `65,536` (`TP=1`) | `fp8` | [recipes/qwen3.5-9b/serve-v6e-4x4.sh](recipes/qwen3.5-9b/serve-v6e-4x4.sh) |
+| **`Qwen3.5-27B` / `Qwen3.6-27B` / `Qwen3.8-27B`** | Dense Hybrid Gated-DeltaNet (`~54 GiB` BF16) | **`TP=4, DP=4`** (`1/VM`) | **4** | `~13.5 GiB` | `~15.5 GiB` | `131,072` (`auto` KV) – **`262,144`** (`fp8` KV) | `auto` (≤128K) / `fp8` (262K) | [recipes/qwen3.5-27b-262k/serve-v6e-4x4.sh](recipes/qwen3.5-27b-262k/serve-v6e-4x4.sh) |
+| **`Qwen/Qwen3-Omni-30B-A3B-Instruct`** | MoE BF16, 128E/8A (`~61 GiB` BF16) | **`TP=4, EP=4, DP=4`** (`1/VM`) | **4** | `~15.3 GiB` | `~13.5 GiB` | **`65,536`** (native max) | `fp8` | [recipes/qwen3-omni-30b-a3b/serve-v6e-4x4.sh](recipes/qwen3-omni-30b-a3b/serve-v6e-4x4.sh) |
+| **`Qwen/Qwen3.5-35B-A3B-FP8`** *(or BF16)* | MoE Hybrid (`~35 GiB` FP8 / `~70 GiB` BF16) | **`TP=4, EP=4, DP=4`** (`1/VM`) | **4** | `~8.8 GiB` (FP8) | `~20 GiB` (FP8) | `131,072` – **`262,144`** | `fp8` | [recipes/qwen3.5-35b-a3b/serve-v6e-4x4.sh](recipes/qwen3.5-35b-a3b/serve-v6e-4x4.sh) |
+| **`Qwen/Qwen3.5-397B-A17B-FP8`** | Large MoE Hybrid (`378.26 GiB` FP8) | **`TP=16, EP=16`** (`--nnodes=4` or LWS) | **1** | **`23.64 GiB`** | **`~5.8 GiB`** | `65,536` (`c=16`) – `131,072` (`c=8`) | `fp8` (mandatory) | [serve-v6e-4x4-mp.sh](recipes/qwen3.5-397b-a17b-fp8/serve-v6e-4x4-mp.sh) & [gke-lws-v6e-4x4.yaml](recipes/qwen3.5-397b-a17b-fp8/gke-lws-v6e-4x4.yaml) |
+
+---
+
+## Live Validation Results on Cloud TPU v6e (`vllm 0.32.0`, `libtpu 0.0.50`)
+
+All 5 single-host recipes (`TP=1/4` on a 4-chip `ct6e-standard-4t` host of a `v6e-16` `4×4` slice) were empirically validated end-to-end with `/health`, `/v1/completions`, and `vllm bench serve` long-context workloads:
+
+### 1. Recipe Startup & `262K` Prefix-Caching Validation (1 Host = 4× v6e Chips)
+
+| Model | Validated Config | Startup Time | `32K:128` (`c=2`) Out tok/s | `32K:128` (`c=2`) Total tok/s | TTFT p50 | TPOT p50 | Status |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Qwen/Qwen3.5-0.8B`** | `TP=1, DP=4`, `max_len=131K`, `auto` KV, prefix caching | 473 s | 61.39 | 15,776.5 | 3,672.4 ms | **3.74 ms** | **PASSED** |
+| **`Qwen/Qwen3.5-9B`** | `TP=4, DP=1`, **`max_len=262K`**, `fp8` KV, prefix caching | 539 s | 72.62 | 18,663.3 | 2,669.9 ms | **5.92 ms** | **PASSED** |
+| **`Qwen/Qwen3.5-27B`** | `TP=4, DP=1`, **`max_len=262K`**, `fp8` KV, prefix caching | 650 s | 39.25 | 10,087.1 | 4,173.1 ms | **18.22 ms** | **PASSED** |
+| **`Qwen/Qwen3.5-35B-A3B-FP8`** | `TP=4, EP=4`, **`max_len=262K`**, `fp8` KV, prefix caching | 897 s | 49.28 | 12,665.0 | 3,478.1 ms | **10.76 ms** | **PASSED** |
+| **`Qwen/Qwen3.5-397B-A17B-FP8`** | `TP=16, EP=16` (`--nnodes=4` / LWS), `max_len=65K`, `fp8` | — | — | — | — | — | HBM Verified (`23.64 GiB/chip`); requires 4-host launch |
+
+### 2. Full Long-Context Sweep Peaks (`32K / 64K / 128K`, `OSL=1024`, `c=1..16`, Per 4-Chip VM)
+
+| Model | Workload | Untuned Baseline (`4× v6e`) | Tuned `vLLM-TorchTPU` (`4× v6e`) | Speedup | Est. `4×4` Slice Aggregate (`DP=4`) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`Qwen/Qwen3.5-35B-A3B-FP8`** | `32K:1K c=16` | 428.68 out tok/s | **531.18 out tok/s** | **+23.9%** | `~2,125 out tok/s` |
+| | `64K:1K c=16` | 246.65 out tok/s | **305.10 out tok/s** | **+23.7%** | `~1,220 out tok/s` |
+| | `128K:1K c=8` | 115.96 out tok/s | **144.54 out tok/s** | **+24.6%** | `~578 out tok/s` |
+| | `128K:1K c=16` | 123.66 out tok/s (`113.2 ms` ITL) | **142.86 out tok/s** (**`22.4 ms` ITL**) | **+15.5% / 5.06× lower ITL** | `~571 out tok/s` |
+| **`Qwen/Qwen3-Omni-30B-A3B-Instruct`** | `32K:1K c=16` | 394.00 out tok/s | **448.69 out tok/s** | **+13.9%** | `~1,795 out tok/s` |
+| | `63K:1K c=8` | 177.83 out tok/s | **194.46 out tok/s** | **+9.4%** | `~778 out tok/s` |
+| **`Qwen/Qwen3.5-27B`** *(Dense Hybrid)* | `32K:1K c=16` | **382.50 out tok/s** (`auto` KV) | 352.72 out tok/s (`fp8` KV) | `-7.8%` *(Keep `auto` KV ≤128K)* | `~1,530 out tok/s` |
+| | `128K:1K c=8` | **95.73 out tok/s** (`auto` KV) | 89.53 out tok/s (`fp8` KV) | `-6.5%` *(Keep `auto` KV ≤128K)* | `~383 out tok/s` |
+
+---
+
+## Real-World `v6e` & `vLLM-TorchTPU` Gotchas Solved in These Recipes
+
+1. **`TP=2` is NOT supported on TPU `v6e` (`ct6e-standard-4t`):**
+   Live validation caught `RuntimeError: No TPU topology found for count: 2` from `torch_tpu._internal.utils.hardware.get_tpu_topology`. Valid intra-host `TP` sizes on a 4-chip `v6e` VM are **`TP=1`** and **`TP=4`** (`TP=16` across 4 VMs).
+2. **`--mamba-cache-mode align` version compatibility:**
+   Present in some `v0.29.0`/upstream builds but absent in `vllm 0.32.0`. All hybrid scripts call `detect_mamba_cache_flags` from [common/env-v6e.sh](common/env-v6e.sh) to auto-detect CLI support safely.
+3. **Persistent compilation cache env var (`TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT`):**
+   `vllm-torchtpu` does **not** read `VLLM_XLA_CACHE_PATH`. [common/env-v6e.sh](common/env-v6e.sh) sets `TORCH_TPU_TIER2_COMPILATION_CACHE=tpu_tier2_cache` and `TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT` instead.
+4. **Dense Hybrid (`27B`) vs. MoE (`30B-A3B`, `35B-A3B`) KV cache rule:**
+   - **MoE models:** Always enable `--enable-expert-parallel --enable-ep-weight-filter --kv-cache-dtype fp8 --block-size 256 --async-scheduling` (`+13.9%` to `+23.9%` faster).
+   - **Dense Hybrid Gated-DeltaNet (`27B`):** Use `MODE=128k-throughput` (`--kv-cache-dtype auto`) for peak throughput at `<=128K`, and `MODE=262k` (`--kv-cache-dtype fp8`) when serving full `262,144`-token contexts.
+5. **Disk / `/dev/shm` sizing:**
+   Standard `ct6e-standard-4t` VMs have a `97 GiB` root disk and `~355 GiB` `/dev/shm` tmpfs. Models ≤35B run cleanly out of `/dev/shm` (clear stale caches between model swaps). **`Qwen3.5-397B-A17B-FP8`** (`378.26 GiB` safetensors) requires `>=600 GiB` Hyperdisk per VM (`CACHE_ROOT=/data`).
+
+---
+
+## Quick Start
+
+### Single-Host Test (1 VM = 4× v6e Chips)
+```bash
+export HF_TOKEN="<YOUR_HF_TOKEN>"
+NUM_HOSTS=1 ./recipes/qwen3.5-35b-a3b/serve-v6e-4x4.sh
+```
+
+### Full `v6e 4×4` Slice (4 VMs = 16× v6e Chips, Native `mp` Backend — No Ray Required)
+Run on each of the 4 VMs (`HOST_RANK=0, 1, 2, 3`), setting `MASTER_ADDR` to Worker 0's internal IP:
+```bash
+export HF_TOKEN="<YOUR_HF_TOKEN>"
+# Example: Qwen3.6-27B @ 262K context (TP=4, DP=4 across all 4 VMs)
+MODEL_ID="Qwen/Qwen3.6-27B" HOST_RANK=0 MASTER_ADDR="10.x.x.x" ./recipes/qwen3.5-27b-262k/serve-v6e-4x4.sh
+```
+
+### `Qwen3.5-397B-A17B-FP8` on `v6e 4×4` (`TP=16 + EP=16`)
+- **GCE TPU VMs (native `mp`, `--nnodes=4`):**
+  ```bash
+  export HF_TOKEN="<YOUR_HF_TOKEN>"
+  CACHE_ROOT=/data HOST_RANK=0 MASTER_ADDR="10.x.x.x" ./recipes/qwen3.5-397b-a17b-fp8/serve-v6e-4x4-mp.sh
+  ```
+- **GKE (`LeaderWorkerSet` + Ray):**
+  ```bash
+  kubectl apply -f recipes/qwen3.5-397b-a17b-fp8/gke-lws-v6e-4x4.yaml
+  ```
+
+---
+
+## References
+- [Cloud TPU v6e (Trillium) Documentation](https://docs.cloud.google.com/tpu/docs/v6e)
+- [vLLM-TorchTPU Repository](https://github.com/vllm-project/vllm-torchtpu) & [Multi-Host Serving Guide](https://github.com/vllm-project/vllm-torchtpu/blob/main/docs/user_guide/multihost.md)
+- [AI-Hypercomputer/tpu-recipes (Trillium vLLM-TorchTPU)](https://github.com/AI-Hypercomputer/tpu-recipes/tree/main/inference/trillium/vLLM/vLLM-TorchTPU)
