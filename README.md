@@ -80,6 +80,17 @@ Because Cloud TPU `v6e` delivers `1,836 TOPs` in INT8 (`2×` BF16/FP8 `918 TFLOP
   - **Steady-state RL update (`forward_backward` + Adam `optim_step`, Steps 2–5):** **`0.140 s / step` avg (`7.14 steps/sec`)**.
   - Live post-update rollout sampling verified mathematically accurate (`17 * 24 = 408`, `19 * 17 = 323`, `22 * 27 = 594`).
 
+### 6. AgentX-Style Multi-Turn Prefix-Caching Benchmark (`Qwen/Qwen3.5-35B-A3B-FP8` INT8 on `4× v6e`)
+
+- **Runner:** [bench/agentx_bench.sh](bench/agentx_bench.sh) (supports both `MODE=prefix-rep` and `MODE=aiperf` for official SemiAnalysis `semianalysisai/cc-traces-weka-062126-256k` traces).
+- **2-Turn Prefix-Cache Verification (`44.8K` tokens):** Turn 1 cold `1,632.9 ms` (`0%` cached) → Turn 2 cached **`142.6 ms`** (`44,800 / 44,816` = **`100.0%` hit**, **`11.45×` faster**).
+
+| AgentX Cell (`~90.6%` Prefix Reuse, `4× v6e` INT8) | Completed / Failed | Total tok/s | vs. Uncached INT8 | ITL p50 | TPOT p50 | Est. `4×4` Slice (`DP=4`, sticky routing) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`32K` (`29.7K` cached + `3.1K` new), `c=16`** | 32 / 0 | **36,856.7** | **1.50×** | **9.00 ms** | 20.59 ms | `~147,427 tot tok/s` |
+| **`64K` (`59.4K` cached + `6.1K` new), `c=16`** | 32 / 0 | **54,227.6** | **1.84×** | **12.80 ms** | **28.21 ms** | **`~216,910 tot tok/s`** |
+| **`32K` (`29.7K` cached + `3.1K` new), `c=32`** | 64 / 0 | **47,432.7** | — | **16.39 ms** | 33.10 ms | **`~189,730 tot tok/s`** |
+
 ---
 
 ## Real-World `v6e` & `vLLM-TorchTPU` Gotchas Solved in These Recipes
