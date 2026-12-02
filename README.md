@@ -4,7 +4,7 @@ Production-ready, empirically validated **`vLLM-TorchTPU`** serving recipes for 
 
 Built on the native PyTorch-on-TPU `vllm-torchtpu` plugin (`VLLM_PLUGINS=torchtpu`) and grounded in both official [AI-Hypercomputer/tpu-recipes](https://github.com/AI-Hypercomputer/tpu-recipes/tree/main/inference/trillium/vLLM/vLLM-TorchTPU) conventions and live benchmarks on Cloud TPU v6e (`vllm 0.32.0`, `libtpu 0.0.50`).
 
-> **New here or launching with a coding agent?** Read [OPTIMIZATION_GUIDE.md](OPTIMIZATION_GUIDE.md) for `v6e` sharding rules, GCS compile cache sync, XProf trace capture, and the [eval/accuracy_gate.sh](eval/accuracy_gate.sh) quality parity check.
+> **New here or launching with a coding agent?** Read [OPTIMIZATION_GUIDE.md](OPTIMIZATION_GUIDE.md) for `v6e` sharding rules, **INT8 load-time requantization (`+40%–49%` on `v6e`)**, GCS compile cache sync, XProf trace capture, [bench/concurrency_sweep.sh](bench/concurrency_sweep.sh), and [eval/accuracy_gate.sh](eval/accuracy_gate.sh).
 
 ---
 
@@ -60,6 +60,25 @@ All 5 single-host recipes (`TP=1/4` on a 4-chip `ct6e-standard-4t` host of a `v6
 | **`32K:1K c=32`** | — | **539.99** | **New High** | — | 20,497.1 ms | — | 38.93 ms | **`dp4-ep4`** (`c ≥ 32` per VM) |
 
 > **Rule:** Use `MODE=tp4-ep4` (default) for `c=1..16` per VM & latency-sensitive long prompts (`2.4×–4.9×` faster TTFT). Switch to `MODE=dp4-ep4` when driving `c ≥ 32–64+` per VM (`c ≥ 128–256` across `4×4`).
+
+### 4. INT8 Load-Time Requantization Uplift on TPU `v6e` (`Qwen/Qwen3.5-35B-A3B-FP8`, `TP=4, EP=4`)
+
+Because Cloud TPU `v6e` delivers `1,836 TOPs` in INT8 (`2×` BF16/FP8 `918 TFLOPs`), enabling `INT8_REQUANTIZE=1` (`ENABLE_QUANTIZED_MATMUL_KERNEL=1`, `REQUANTIZE_WEIGHT_DTYPE=int8`, `REQUANTIZE_BLOCK_SIZE=128` — now default in `qwen3.5-35b-a3b/serve-v6e-4x4.sh`) delivered **`+39.9%` to `+48.9%`** over FP8 (`+73%` to `+84%` over untuned):
+
+| Workload (`ISL:OSL`) | `v6e` Untuned | `v6e` Tuned FP8 | **`v6e` Tuned INT8** | INT8 vs. FP8 | `v6e` INT8 TTFT / TPOT | Est. `4×4` Slice (`DP=4`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`32K:1K c=1`** | — | 115.76 out tok/s | **171.83 out tok/s** | **+48.4%** | **817 ms / 4.34 ms** | `~687 out tok/s` |
+| **`32K:1K c=16`** | 428.68 out tok/s | 531.18 out tok/s | **743.37 out tok/s** | **+39.9%** | **2,923 ms / 17.20 ms** | **`~2,973 out tok/s`** |
+| **`64K:1K c=16`** | 246.65 out tok/s | 305.10 out tok/s | **454.16 out tok/s** | **+48.9%** | **4,375 ms / 30.45 ms** | **`~1,817 out tok/s`** |
+
+### 5. Post-Training / RL: SkyRL (`skyrl-tx` JAX Backend) on `Qwen/Qwen3-8B` (`4× v6e`)
+
+- **Recipe:** [recipes/post-training/v6e/skyrl/qwen3-8b/run-skyrl-jax-v6e.sh](recipes/post-training/v6e/skyrl/qwen3-8b/run-skyrl-jax-v6e.sh)
+- **Live `4× v6e` Validation (`TP=4`, LoRA rank 16, `shard_attention_heads=true`, `--xla_tpu_scoped_vmem_limit_kib=49152`):**
+  - Model load + LoRA client init: `108.70 s` across 4 `v6e` chips (`TpuDevice(id=0..3)`).
+  - Step 1 (JIT compile): `12.411 s`.
+  - **Steady-state RL update (`forward_backward` + Adam `optim_step`, Steps 2–5):** **`0.140 s / step` avg (`7.14 steps/sec`)**.
+  - Live post-update rollout sampling verified mathematically accurate (`17 * 24 = 408`, `19 * 17 = 323`, `22 * 27 = 594`).
 
 ---
 

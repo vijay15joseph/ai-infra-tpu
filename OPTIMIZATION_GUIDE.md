@@ -22,9 +22,9 @@
 4. **KV Cache Dtype Rule:**
    - **MoE models (`Qwen3.5-35B-A3B`, `Qwen3-Omni-30B-A3B`, `Qwen3.5-397B`) & `262K` context:** Always use `--kv-cache-dtype fp8 --block-size 256 --async-scheduling`.
    - **Dense Hybrid Gated-DeltaNet (`Qwen3.5/3.6/3.8-27B`) at `≤128K`:** Use `MODE=128k-throughput` (`--kv-cache-dtype auto --block-size 128 --max-num-batched-tokens 16384`) — empirically **`+6.3% to +7.8%` faster** than FP8 KV.
-5. **8-Bit Weight Quantization on TPU `v6e` (INT8 vs. FP8):**
+5. **8-Bit Weight Quantization on TPU `v6e` (INT8 vs. FP8 — Live-Validated `+40%–49%` Gain!):**
    - TPU `v6e` delivers **`918 TFLOPs` in BF16 and FP8**, and **`1,836 TOPs` (`2×`) in INT8**.
-   - Prefer **INT8 (`REQUANTIZE_WEIGHT_DTYPE=int8` / W8A16 or W8A8)** over FP8 for 8-bit compute speedups on `v6e`; use FP8 weights on `v6e` only when required to fit HBM (e.g., `397B`).
+   - Enabling `ENABLE_QUANTIZED_MATMUL_KERNEL=1`, `REQUANTIZE_WEIGHT_DTYPE=int8`, `REQUANTIZE_BLOCK_SIZE=128` (`INT8_REQUANTIZE=1`, now default on `Qwen3.5-35B-A3B-FP8`) delivered **`+39.9%` to `+48.9%`** live speedup on `v6e` (`531.18 → 743.37 out tok/s` at `32K c=16`, `305.10 → 454.16 out tok/s` at `64K c=16`).
 6. **Do NOT Enable Experimental `tpu7x` Fused MoE Flags on `v6e`:**
    - Default `USE_MOE_SPARSE_CORE=1` is **6%–21% faster** on `v6e` than `USE_MOE_FUSED_EP_KERNEL=1 + TPU_MOE_SKIP_PADDED_TOKENS=1 + TPU_MOE_FP8_ALL_GATHER=1`.
    - `MOE_FUSED_EP_KERNEL_IMPL=adaptive` requires TPU generation `>= 7`.

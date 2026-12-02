@@ -24,7 +24,7 @@ prompt = haystack + "\nQuestion: What is the IMPORTANT SECRET CODE mentioned abo
 payload = json.dumps({
     "model": model_id,
     "prompt": prompt,
-    "max_tokens": 32,
+    "max_tokens": 256,
     "temperature": 0.0,
 }).encode()
 

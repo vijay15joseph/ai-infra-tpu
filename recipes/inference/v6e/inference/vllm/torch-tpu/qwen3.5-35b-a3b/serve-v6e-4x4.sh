@@ -20,7 +20,8 @@ source "${SCRIPT_DIR}/../../../../../../../common/env-v6e.sh"
 sync_compile_cache_from_gcs
 
 MODEL_ID="${MODEL_ID:-Qwen/Qwen3.5-35B-A3B-FP8}"
-MODE="${MODE:-tp4-ep4}"   # "tp4-ep4" (c=1..16 & TTFT) or "dp4-ep4" (c>=32+ per VM)
+MODE="${MODE:-tp4-ep4}"                # "tp4-ep4" (c=1..16 & TTFT) or "dp4-ep4" (c>=32+ per VM)
+INT8_REQUANTIZE="${INT8_REQUANTIZE:-1}" # Default 1: +39.9% to +48.9% speedup on v6e (743.37 out tok/s @ 32K c=16)
 NUM_HOSTS="${NUM_HOSTS:-4}"
 HOST_RANK="${HOST_RANK:-0}"
 MASTER_ADDR="${MASTER_ADDR:-127.0.0.1}"
@@ -28,6 +29,13 @@ DP_RPC_PORT="${DP_RPC_PORT:-13345}"
 PORT="${PORT:-8000}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-262144}"
 VLLM_BIN="${VLLM_BIN:-vllm}"
+
+# TPU v6e INT8 load-time weight requantization (unlocks 1,836 TOPs INT8 MXU = 2x BF16/FP8)
+if [ "${INT8_REQUANTIZE}" = "1" ]; then
+  export ENABLE_QUANTIZED_MATMUL_KERNEL="1"
+  export REQUANTIZE_WEIGHT_DTYPE="int8"
+  export REQUANTIZE_BLOCK_SIZE="128"
+fi
 
 if [ "${MODE}" = "dp4-ep4" ]; then
   TP=1
